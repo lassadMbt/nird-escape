@@ -1,0 +1,88 @@
+[
+  {
+    "id": "level-1-bios",
+    "title": "Le PC Obsolète",
+    "description": "Un vieux PC de 2008 refuse de démarrer. Windows 10 n'est plus supporté. Trouve la commande magique pour le ressusciter !",
+    "type": "text-input",
+    "prompt": "Entre la commande système qui peut sauver ce PC de la déchetterie :",
+    "solution": ["LINUX", "linux", "Linux"],
+    "timeLimit": 120,
+    "hints": [
+      "💡 Pense à un système d'exploitation libre et gratuit...",
+      "🐧 Il commence par 'L' et les manchots l'adorent !",
+      "🆓 Ce système ne coûte rien et fonctionne sur vieux matériel"
+    ],
+    "goliathTaunt": "Ce PC est trop vieux ! Jetez-le et achetez-en un nouveau avec Windows 11 !",
+    "reward": "🐧 Clé USB Linux Live",
+    "score": 100
+  },
+  {
+    "id": "level-2-licences",
+    "title": "Le Labyrinthe des Licences",
+    "description": "Le budget de l'école fond comme neige au soleil. Il faut renouveler 200 licences logicielles. Quelle décision prendre ?",
+    "type": "choice",
+    "prompt": "Le directeur doit équiper 200 postes informatiques. Quelle est la meilleure stratégie économique ET éthique ?",
+    "choices": [
+      {
+        "id": "a",
+        "label": "💸 Acheter 200 licences Windows + Office (30 000€)",
+        "good": false
+      },
+      {
+        "id": "b",
+        "label": "🆓 Migrer vers Linux + LibreOffice (0€ + formation)",
+        "good": true
+      },
+      {
+        "id": "c",
+        "label": "☁️ Tout mettre sur le cloud américain (abonnements)",
+        "good": false
+      },
+      {
+        "id": "d",
+        "label": "⏳ Garder Windows 10 non sécurisé (gratuit mais risqué)",
+        "good": false
+      }
+    ],
+    "timeLimit": 150,
+    "hints": [
+      "💰 Calcule : 30 000€ = combien de livres, sorties scolaires, ou équipements ?",
+      "🔒 Les données des élèves doivent être protégées. Un système non à jour = danger !"
+    ],
+    "goliathTaunt": "Sans nos produits premium, votre école ne pourra rien faire !",
+    "reward": "💰 Budget économisé (30 000€)",
+    "score": 200
+  },
+  {
+    "id": "level-3-data",
+    "title": "La Souveraineté des Données",
+    "description": "Les données personnelles de 1500 élèves français sont stockées... où exactement ? Le RGPD a son mot à dire !",
+    "type": "choice",
+    "prompt": "Où devraient être hébergées les données scolaires sensibles des élèves français ?",
+    "choices": [
+      {
+        "id": "a",
+        "label": "🇺🇸 Serveurs aux USA (pratique et pas cher)",
+        "good": false
+      },
+      {
+        "id": "b",
+        "label": "🇫🇷 Serveurs en France/UE (souveraineté numérique)",
+        "good": true
+      },
+      {
+        "id": "c",
+        "label": "🌐 N'importe où, ce n'est pas grave",
+        "good": false
+      }
+    ],
+    "timeLimit": 120,
+    "hints": [
+      "⚖️ Le RGPD protège les citoyens européens",
+      "🔐 Les données d'élèves sont ultra-sensibles : notes, santé, comportement..."
+    ],
+    "goliathTaunt": "Nos datacenters sont parfaitement sécurisés ! Faites-nous confiance...",
+    "reward": "🔐 Certificat RGPD",
+    "score": 250
+  }
+]

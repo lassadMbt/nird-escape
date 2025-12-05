@@ -1,0 +1,553 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { Timer, Zap, Trophy, Brain, Lock, Unlock, Star, AlertCircle } from 'lucide-react';
+
+// ============= STORE ZUSTAND AMÉLIORÉ =============
+const useGameStore = (() => {
+  let state = {
+    currentLevel: 0,
+    levels: [],
+    score: 0,
+    lives: 3,
+    hints: 5,
+    timeLeft: 0,
+    inventory: [],
+    achievements: [],
+    gameStatus: 'menu' // 'menu' | 'playing' | 'won' | 'lost'
+  };
+  
+  const listeners = new Set();
+  
+  const setState = (updates) => {
+    state = { ...state, ...updates };
+    listeners.forEach(listener => listener(state));
+  };
+  
+  const useStore = (selector = s => s) => {
+    const [, forceUpdate] = useState({});
+    
+    useEffect(() => {
+      const listener = () => forceUpdate({});
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    }, []);
+    
+    return selector(state);
+  };
+  
+  useStore.getState = () => state;
+  useStore.setState = setState;
+  
+  return useStore;
+})();
+
+// ============= DONNÉES NIVEAUX =============
+const LEVELS = [
+  {
+    id: "level-1",
+    title: "🖥️ Le PC Obsolète",
+    description: "Un vieux PC affiche un écran bleu. Trouve la solution libre !",
+    type: "text-input",
+    prompt: "Quel système d'exploitation libre peut sauver ce PC ?",
+    solution: ["LINUX", "linux", "Linux"],
+    timeLimit: 180,
+    hints: [
+      "💡 Pense à un pingouin...",
+      "💡 C'est un système libre et gratuit",
+      "💡 La réponse commence par 'L'"
+    ],
+    score: 100
+  },
+  {
+    id: "level-2",
+    title: "💰 Le Labyrinthe des Licences",
+    description: "Le budget explose ! Choisis la meilleure solution.",
+    type: "choice",
+    prompt: "Comment réduire les coûts numériques de l'école ?",
+    choices: [
+      { id: "a", label: "Acheter 100 licences Windows à 150€/an", good: false },
+      { id: "b", label: "Migrer vers Linux + LibreOffice (gratuit)", good: true },
+      { id: "c", label: "Louer des Chromebooks avec abonnement", good: false }
+    ],
+    timeLimit: 120,
+    hints: [
+      "💡 Calcule le coût sur 3 ans...",
+      "💡 Le logiciel libre est gratuit !",
+      "💡 15 000€ économisés avec Linux"
+    ],
+    score: 150
+  },
+  {
+    id: "level-3",
+    title: "🔐 Déchiffrement de Fichiers",
+    description: "Des fichiers chiffrés bloquent l'accès. Décode le message !",
+    type: "text-input",
+    prompt: "Déchiffre : OJSE (décalage de 5 lettres)",
+    solution: ["NIRD", "nird"],
+    timeLimit: 150,
+    hints: [
+      "💡 C'est un chiffrement de César",
+      "💡 Recule de 5 lettres dans l'alphabet",
+      "💡 O-5 = J, I-5 = ?, R-5 = ?, D-5 = ?"
+    ],
+    score: 200
+  },
+  {
+    id: "level-4",
+    title: "🌍 Souveraineté Numérique",
+    description: "Où héberger les données des élèves ?",
+    type: "choice",
+    prompt: "Choisis la solution la plus éthique et conforme RGPD :",
+    choices: [
+      { id: "a", label: "Google Drive (USA)", good: false },
+      { id: "b", label: "Nextcloud auto-hébergé (France)", good: true },
+      { id: "c", label: "Dropbox (Irlande)", good: false }
+    ],
+    timeLimit: 100,
+    hints: [
+      "💡 Les données doivent rester en UE",
+      "💡 L'auto-hébergement = souveraineté",
+      "💡 NIRD favorise l'autonomie"
+    ],
+    score: 250
+  },
+  {
+    id: "level-5",
+    title: "⚡ Le Choix Final",
+    description: "Goliath Corp propose un deal. Que fais-tu ?",
+    type: "choice",
+    prompt: "L'empire te propose 50 000€ pour abandonner Linux. Ta décision ?",
+    choices: [
+      { id: "a", label: "Accepter l'argent (compromis)", good: false },
+      { id: "b", label: "Refuser et rester libre (résistance)", good: true },
+      { id: "c", label: "Négocier une alternative hybride", good: false }
+    ],
+    timeLimit: 60,
+    hints: [
+      "💡 Quelle est la valeur de la liberté ?",
+      "💡 NIRD = Numérique Inclusif, Responsable, Durable",
+      "💡 Le village d'Astérix ne cède jamais !"
+    ],
+    score: 300
+  }
+];
+
+// ============= COMPOSANT TIMER =============
+function TimerDisplay({ timeLeft, isWarning }) {
+  return (
+    <div className={`flex items-center gap-2 px-4 py-2 rounded-lg ${
+      isWarning ? 'bg-red-500 animate-pulse' : 'bg-gray-700'
+    }`}>
+      <Timer className={isWarning ? 'animate-spin' : ''} size={20} />
+      <span className="font-mono text-xl font-bold">{timeLeft}s</span>
+    </div>
+  );
+}
+
+// ============= COMPOSANT HUD =============
+function HUD() {
+  const { score, lives, hints, timeLeft } = useGameStore();
+  const isWarning = timeLeft < 30;
+  
+  return (
+    <div className="fixed top-0 left-0 right-0 bg-gradient-to-b from-gray-900 to-transparent p-4 z-50">
+      <div className="max-w-6xl mx-auto flex justify-between items-center">
+        <div className="flex gap-4">
+          <div className="flex items-center gap-2 bg-yellow-500 text-black px-4 py-2 rounded-lg font-bold">
+            <Trophy size={20} />
+            <span>{score} pts</span>
+          </div>
+          
+          <div className="flex items-center gap-2 bg-red-500 px-4 py-2 rounded-lg">
+            {'❤️'.repeat(lives)}
+          </div>
+          
+          <div className="flex items-center gap-2 bg-blue-500 px-4 py-2 rounded-lg">
+            <Brain size={20} />
+            <span>{hints} indices</span>
+          </div>
+        </div>
+        
+        <TimerDisplay timeLeft={timeLeft} isWarning={isWarning} />
+      </div>
+    </div>
+  );
+}
+
+// ============= COMPOSANT HINT BOX =============
+function HintBox({ hint, onUseHint, hintsLeft }) {
+  const [revealed, setRevealed] = useState(false);
+  
+  if (revealed) {
+    return (
+      <div className="mt-4 p-4 bg-yellow-500 text-black rounded-lg animate-pulse">
+        {hint}
+      </div>
+    );
+  }
+  
+  return (
+    <button
+      onClick={() => {
+        onUseHint();
+        setRevealed(true);
+      }}
+      disabled={hintsLeft <= 0}
+      className="mt-4 px-4 py-2 bg-blue-500 hover:bg-blue-600 disabled:bg-gray-600 disabled:cursor-not-allowed rounded-lg transition-all"
+    >
+      💡 Utiliser un indice ({hintsLeft} restants) - Coût: 10 pts
+    </button>
+  );
+}
+
+// ============= PUZZLE TEXT INPUT =============
+function TextInputPuzzle({ puzzle, onSolved }) {
+  const [input, setInput] = useState("");
+  const [wrong, setWrong] = useState(false);
+  const [hintIndex, setHintIndex] = useState(0);
+  const { hints } = useGameStore();
+  
+  const checkAnswer = () => {
+    const isCorrect = puzzle.solution.some(
+      sol => sol.toLowerCase() === input.toLowerCase().trim()
+    );
+    
+    if (isCorrect) {
+      onSolved();
+    } else {
+      setWrong(true);
+      useGameStore.setState({ 
+        lives: Math.max(0, useGameStore.getState().lives - 1) 
+      });
+    }
+  };
+  
+  const handleUseHint = () => {
+    if (hints > 0 && hintIndex < puzzle.hints.length) {
+      useGameStore.setState({ 
+        hints: hints - 1,
+        score: Math.max(0, useGameStore.getState().score - 10)
+      });
+      setHintIndex(hintIndex + 1);
+    }
+  };
+  
+  return (
+    <div className="bg-gray-800 p-8 rounded-2xl shadow-2xl border-2 border-green-500">
+      <p className="text-gray-300 mb-6 text-xl leading-relaxed">{puzzle.prompt}</p>
+      
+      <div className="flex gap-3">
+        <input
+          type="text"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyPress={(e) => e.key === 'Enter' && checkAnswer()}
+          className="flex-1 p-4 rounded-lg bg-gray-700 text-white text-lg border-2 border-gray-600 focus:border-green-500 outline-none"
+          placeholder="Ta réponse..."
+          autoFocus
+        />
+        
+        <button
+          onClick={checkAnswer}
+          className="px-8 py-4 bg-green-500 hover:bg-green-600 rounded-lg font-bold text-lg transition-all transform hover:scale-105"
+        >
+          Valider
+        </button>
+      </div>
+      
+      {wrong && (
+        <div className="mt-4 p-4 bg-red-500 rounded-lg animate-shake">
+          ❌ Mauvaise réponse ! Essaie encore.
+        </div>
+      )}
+      
+      {hintIndex < puzzle.hints.length && (
+        <HintBox 
+          hint={puzzle.hints[hintIndex]}
+          onUseHint={handleUseHint}
+          hintsLeft={hints}
+        />
+      )}
+    </div>
+  );
+}
+
+// ============= PUZZLE CHOICE =============
+function ChoicePuzzle({ puzzle, onSolved }) {
+  const [selected, setSelected] = useState(null);
+  const [wrong, setWrong] = useState(false);
+  const [hintIndex, setHintIndex] = useState(0);
+  const { hints } = useGameStore();
+  
+  const handleChoice = (choice) => {
+    setSelected(choice.id);
+    
+    if (choice.good) {
+      setTimeout(() => onSolved(), 500);
+    } else {
+      setWrong(true);
+      useGameStore.setState({ 
+        lives: Math.max(0, useGameStore.getState().lives - 1) 
+      });
+    }
+  };
+  
+  const handleUseHint = () => {
+    if (hints > 0 && hintIndex < puzzle.hints.length) {
+      useGameStore.setState({ 
+        hints: hints - 1,
+        score: Math.max(0, useGameStore.getState().score - 10)
+      });
+      setHintIndex(hintIndex + 1);
+    }
+  };
+  
+  return (
+    <div className="bg-gray-800 p-8 rounded-2xl shadow-2xl border-2 border-blue-500">
+      <p className="text-gray-300 mb-8 text-xl leading-relaxed">{puzzle.prompt}</p>
+      
+      <div className="grid gap-4">
+        {puzzle.choices.map((choice) => (
+          <button
+            key={choice.id}
+            onClick={() => handleChoice(choice)}
+            disabled={selected !== null}
+            className={`p-6 rounded-xl border-2 text-left transition-all transform hover:scale-105 ${
+              selected === choice.id && choice.good
+                ? 'bg-green-500 border-green-400'
+                : selected === choice.id && !choice.good
+                ? 'bg-red-500 border-red-400'
+                : 'bg-gray-700 border-gray-600 hover:border-blue-500'
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-lg">{choice.label}</span>
+              {selected === choice.id && (
+                choice.good ? <Unlock className="text-white" /> : <Lock className="text-white" />
+              )}
+            </div>
+          </button>
+        ))}
+      </div>
+      
+      {wrong && (
+        <div className="mt-4 p-4 bg-red-500 rounded-lg">
+          ❌ Ce n'est pas le bon choix ! Réfléchis bien.
+        </div>
+      )}
+      
+      {hintIndex < puzzle.hints.length && !selected && (
+        <HintBox 
+          hint={puzzle.hints[hintIndex]}
+          onUseHint={handleUseHint}
+          hintsLeft={hints}
+        />
+      )}
+    </div>
+  );
+}
+
+// ============= PUZZLE RENDERER =============
+function PuzzleRenderer({ puzzle, onSolved }) {
+  if (!puzzle) return <div>Chargement...</div>;
+  
+  switch (puzzle.type) {
+    case "text-input":
+      return <TextInputPuzzle puzzle={puzzle} onSolved={onSolved} />;
+    case "choice":
+      return <ChoicePuzzle puzzle={puzzle} onSolved={onSolved} />;
+    default:
+      return <div>Type de puzzle inconnu</div>;
+  }
+}
+
+// ============= PAGE HOME =============
+function Home({ onStart }) {
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-gray-900 via-blue-900 to-gray-900 text-white flex items-center justify-center p-4">
+      <div className="text-center max-w-3xl space-y-8 animate-fadeIn">
+        <div className="text-6xl mb-4">🏰</div>
+        
+        <h1 className="text-6xl font-extrabold bg-gradient-to-r from-green-400 to-blue-500 bg-clip-text text-transparent">
+          Le Village Numérique Résistant
+        </h1>
+        
+        <p className="text-2xl text-gray-300 leading-relaxed">
+          Échappe-toi de Goliath Corp !<br/>
+          Résous 5 énigmes, brise la dépendance numérique,<br/>
+          et rejoins le Village NIRD.
+        </p>
+        
+        <div className="flex flex-col gap-4 items-center">
+          <button
+            onClick={onStart}
+            className="group relative px-12 py-6 bg-green-500 hover:bg-green-600 rounded-2xl text-2xl font-bold transition-all transform hover:scale-110 shadow-2xl"
+          >
+            <Zap className="inline mr-2 group-hover:animate-pulse" />
+            Commencer l'aventure
+          </button>
+          
+          <p className="text-sm text-gray-400">
+            ⏱️ 60 minutes • 🧩 5 énigmes • 🏆 1000 points max
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============= PAGE GAME =============
+function GamePage() {
+  const { currentLevel, timeLeft } = useGameStore();
+  const level = LEVELS[currentLevel];
+  const timerRef = useRef(null);
+  
+  useEffect(() => {
+    useGameStore.setState({ 
+      levels: LEVELS,
+      timeLeft: level?.timeLimit || 0,
+      gameStatus: 'playing'
+    });
+    
+    timerRef.current = setInterval(() => {
+      const newTime = useGameStore.getState().timeLeft - 1;
+      
+      if (newTime <= 0) {
+        clearInterval(timerRef.current);
+        useGameStore.setState({ 
+          gameStatus: 'lost',
+          timeLeft: 0
+        });
+      } else {
+        useGameStore.setState({ timeLeft: newTime });
+      }
+    }, 1000);
+    
+    return () => clearInterval(timerRef.current);
+  }, [currentLevel]);
+  
+  const handleSolved = () => {
+    clearInterval(timerRef.current);
+    
+    const state = useGameStore.getState();
+    const bonus = Math.floor(state.timeLeft / 10) * 5;
+    
+    useGameStore.setState({
+      score: state.score + level.score + bonus,
+      currentLevel: state.currentLevel + 1
+    });
+    
+    if (currentLevel >= LEVELS.length - 1) {
+      useGameStore.setState({ gameStatus: 'won' });
+    }
+  };
+  
+  if (!level) return null;
+  
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-gray-900 to-gray-800 text-white pt-24 pb-12 px-4">
+      <HUD />
+      
+      <div className="max-w-4xl mx-auto space-y-8">
+        <div className="text-center space-y-4">
+          <div className="text-sm text-gray-400">
+            Niveau {currentLevel + 1} / {LEVELS.length}
+          </div>
+          
+          <h2 className="text-4xl font-bold text-green-400">
+            {level.title}
+          </h2>
+          
+          <p className="text-xl text-gray-300">
+            {level.description}
+          </p>
+        </div>
+        
+        <PuzzleRenderer puzzle={level} onSolved={handleSolved} />
+      </div>
+    </div>
+  );
+}
+
+// ============= PAGE GAME OVER =============
+function GameOver({ onRestart }) {
+  const { score, gameStatus } = useGameStore();
+  const isWon = gameStatus === 'won';
+  
+  return (
+    <div className={`min-h-screen ${isWon ? 'bg-gradient-to-br from-green-900 to-blue-900' : 'bg-gradient-to-br from-red-900 to-gray-900'} text-white flex items-center justify-center p-4`}>
+      <div className="text-center space-y-8 max-w-2xl">
+        <div className="text-8xl mb-4">
+          {isWon ? '🎉' : '⏰'}
+        </div>
+        
+        <h1 className="text-6xl font-bold">
+          {isWon ? 'Victoire !' : 'Temps écoulé...'}
+        </h1>
+        
+        <p className="text-2xl text-gray-300">
+          {isWon 
+            ? 'Tu as libéré l\'école de Goliath Corp !'
+            : 'Tu n\'as pas réussi à temps, mais tu peux réessayer !'}
+        </p>
+        
+        <div className="bg-white/10 backdrop-blur-lg p-8 rounded-2xl">
+          <div className="text-5xl font-bold text-yellow-400 mb-2">
+            {score} points
+          </div>
+          <div className="text-gray-300">
+            {isWon ? '🏆 Champion du NIRD !' : '💪 Réessaie pour faire mieux !'}
+          </div>
+        </div>
+        
+        <button
+          onClick={onRestart}
+          className="px-12 py-6 bg-green-500 hover:bg-green-600 rounded-2xl text-2xl font-bold transition-all transform hover:scale-110"
+        >
+          Rejouer
+        </button>
+        
+        <div className="pt-8 border-t border-gray-700">
+          <p className="text-sm text-gray-400 leading-relaxed">
+            💡 Découvre le projet NIRD :<br/>
+            <a href="https://nird.forge.apps.education.fr/" target="_blank" rel="noopener" className="text-blue-400 hover:underline">
+              nird.forge.apps.education.fr
+            </a>
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============= APP PRINCIPAL =============
+export default function App() {
+  const { gameStatus } = useGameStore();
+  
+  const handleStart = () => {
+    useGameStore.setState({
+      currentLevel: 0,
+      score: 0,
+      lives: 3,
+      hints: 5,
+      gameStatus: 'playing',
+      inventory: [],
+      achievements: []
+    });
+  };
+  
+  const handleRestart = () => {
+    useGameStore.setState({
+      gameStatus: 'menu'
+    });
+  };
+  
+  if (gameStatus === 'won' || gameStatus === 'lost') {
+    return <GameOver onRestart={handleRestart} />;
+  }
+  
+  if (gameStatus === 'playing') {
+    return <GamePage />;
+  }
+  
+  return <Home onStart={handleStart} />;
+}
